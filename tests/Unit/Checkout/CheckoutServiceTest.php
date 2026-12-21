@@ -121,7 +121,7 @@ test('update sends PUT payload and returns CheckoutResponse', function (): void 
 // cancel()
 // ---------------------------------------------------------------------------
 
-test('cancel sends DELETE request to the correct endpoint', function (): void {
+test('cancel sends POST request to the cancel endpoint', function (): void {
     $history = [];
     $connector = checkoutConnector(
         responses: [new Response(200, [], '{}')],
@@ -205,4 +205,21 @@ test('cancelRecurringToken sends PATCH with Cancelled status', function (): void
     expect($history[0]['request']->getMethod())->toBe('PATCH')
         ->and((string) $history[0]['request']->getUri()->getPath())->toBe('/api/tokens/tok-123')
         ->and(json_decode((string) $history[0]['request']->getBody(), true))->toBe(['Status' => 'Cancelled']);
+});
+
+test('getRecurringOrder fetches the order from the token endpoint', function (): void {
+    $history = [];
+    $connector = checkoutConnector(
+        responses: [new Response(200, [], json_encode(['OrderId' => 569569, 'Status' => 'Final', 'Recurring' => true, 'RecurringToken' => 'tok-123']))],
+        history: $history,
+    );
+
+    $response = (new CheckoutService($connector))->getRecurringOrder('tok-123', '569569');
+
+    expect($response)->toBeInstanceOf(CheckoutResponse::class)
+        ->and($response->id())->toBe('569569')
+        ->and($response->status())->toBe('Final')
+        ->and($response->recurringToken())->toBe('tok-123')
+        ->and($history[0]['request']->getMethod())->toBe('GET')
+        ->and((string) $history[0]['request']->getUri()->getPath())->toBe('/api/tokens/tok-123/orders/569569');
 });

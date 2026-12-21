@@ -197,3 +197,20 @@ test('recurring token get and cancel are recorded', function (): void {
         ->and(fn () => $fake->assertions()->assertRecurringTokenCancelled('other-token'))
         ->toThrow(AssertionFailedError::class);
 });
+
+test('recurring order get is recorded and returns default response', function (): void {
+    $fake = new FakeSveaClient;
+    $order = $fake->checkout()->getRecurringOrder('tok-123', '569569');
+
+    $fake->assertions()->assertCalled('checkout.getRecurringOrder');
+
+    expect($order->id())->toBe('569569')
+        ->and($order->recurringToken())->toBe('tok-123');
+});
+
+test('recurring order get uses seeded response', function (): void {
+    $seeded = CheckoutResponse::make(['OrderId' => 'seeded-recurring', 'Status' => 'Final']);
+    $fake = new FakeSveaClient(['checkout.getRecurringOrder' => $seeded]);
+
+    expect($fake->checkout()->getRecurringOrder('tok-123', '569569'))->toBe($seeded);
+});

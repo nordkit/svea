@@ -66,6 +66,15 @@ interface CheckoutServiceInterface
     public function createRecurringOrder(string $token, callable|CheckoutOrder $checkout): CheckoutResponse;
 
     /**
+     * Retrieve an order that was created with a recurring token.
+     *
+     * @param  string  $token  The recurring token the order was created with.
+     * @param  string  $orderId  The Svea order identifier of the recurring order.
+     * @return CheckoutResponse The current state of the recurring order.
+     */
+    public function getRecurringOrder(string $token, string $orderId): CheckoutResponse;
+
+    /**
      * Retrieve a recurring token and its current status.
      *
      * @param  string  $token  The recurring token GUID.

@@ -100,3 +100,77 @@ test('connector does not throw on successful status', function (int $status): vo
     expect(fn () => $connector->get('api/v2/orders/1'))
         ->not->toThrow(SveaApiException::class);
 })->with('successful_statuses');
+
+// ---------------------------------------------------------------------------
+// Svea error code / message headers
+// ---------------------------------------------------------------------------
+
+/**
+ * Send a request through a connector returning the given response and return the thrown exception.
+ */
+function captureSveaException(Response $response): SveaApiException
+{
+    try {
+        connectorWithResponse($response)->get('api/tokens/tok-123');
+    } catch (SveaApiException $e) {
+        return $e;
+    }
+
+    throw new RuntimeException('Expected SveaApiException to be thrown');
+}
+
+test('SveaApiException reads error code and message from Svea headers', function (): void {
+    $e = captureSveaException(new Response(400, [
+        'X-SVEACHECKOUT-ERRORCODE' => '907',
+        'X-SVEACHECKOUT-ERRORMESSAGE' => 'Token has expired.',
+    ], ''));
+
+    expect($e->sveaErrorCode())->toBe(907)
+        ->and($e->sveaErrorMessage())->toBe('Token has expired.')
+        ->and($e->getMessage())->toBe('Token has expired.')
+        ->and($e->getCode())->toBe(400);
+});
+
+test('SveaApiException reads Svea headers case-insensitively', function (): void {
+    $e = captureSveaException(new Response(400, [
+        'x-sveacheckout-errorcode' => '910',
+        'X-SveaCheckout-ErrorMessage' => 'Transaction declined.',
+    ], ''));
+
+    expect($e->sveaErrorCode())->toBe(910)
+        ->and($e->getMessage())->toBe('Transaction declined.');
+});
+
+test('SveaApiException prefers body Message over header message', function (): void {
+    $e = captureSveaException(new Response(400, [
+        'X-SVEACHECKOUT-ERRORCODE' => '901',
+        'X-SVEACHECKOUT-ERRORMESSAGE' => 'Token does not exist.',
+    ], json_encode(['Message' => 'Body message'])));
+
+    expect($e->getMessage())->toBe('Body message')
+        ->and($e->sveaErrorCode())->toBe(901);
+});
+
+test('SveaApiException subclasses expose Svea error headers', function (int $status, string $exceptionClass): void {
+    $e = captureSveaException(new Response($status, ['X-SVEACHECKOUT-ERRORCODE' => '906'], ''));
+
+    expect($e)->toBeInstanceOf($exceptionClass)
+        ->and($e->sveaErrorCode())->toBe(906);
+})->with('http_error_responses');
+
+test('SveaApiException behaves as before when Svea headers are missing', function (): void {
+    $withBody = captureSveaException(new Response(400, [], json_encode(['Message' => 'Bad request'])));
+    $withoutBody = captureSveaException(new Response(500, [], ''));
+
+    expect($withBody->sveaErrorCode())->toBeNull()
+        ->and($withBody->sveaErrorMessage())->toBeNull()
+        ->and($withBody->getMessage())->toBe('Bad request')
+        ->and($withoutBody->sveaErrorCode())->toBeNull()
+        ->and($withoutBody->getMessage())->toBe('Svea API error [500]');
+});
+
+test('SveaApiException returns null for a non-numeric error code header', function (): void {
+    $e = captureSveaException(new Response(400, ['X-SVEACHECKOUT-ERRORCODE' => 'abc'], ''));
+
+    expect($e->sveaErrorCode())->toBeNull();
+});

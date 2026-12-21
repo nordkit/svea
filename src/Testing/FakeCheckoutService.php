@@ -112,6 +112,22 @@ class FakeCheckoutService implements CheckoutServiceInterface
     }
 
     /**
+     * Record a checkout.getRecurringOrder call and return a seeded or default response.
+     *
+     * @param  string  $token  The recurring token.
+     * @param  string  $orderId  The Svea order identifier of the recurring order.
+     */
+    public function getRecurringOrder(string $token, string $orderId): CheckoutResponse
+    {
+        $this->assertions->recordCall('checkout.getRecurringOrder', [$token, $orderId]);
+        if ($this->assertions->hasFakeFor('checkout.getRecurringOrder')) {
+            return $this->assertions->fakeFor('checkout.getRecurringOrder');
+        }
+
+        return CheckoutResponse::make(['OrderId' => $orderId, 'Status' => 'Final', 'Recurring' => true, 'RecurringToken' => $token]);
+    }
+
+    /**
      * Record a checkout.getRecurringToken call and return a seeded or default token.
      *
      * @param  string  $token  The recurring token.

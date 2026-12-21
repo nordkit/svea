@@ -103,6 +103,22 @@ class CheckoutService implements CheckoutServiceInterface
     }
 
     /**
+     * Retrieve an order that was created with a recurring token.
+     *
+     * Use this to fetch renewals created via {@see createRecurringOrder()};
+     * Svea serves them from the token endpoint rather than `api/orders/{id}`.
+     *
+     * @param  string  $token  The recurring token the order was created with.
+     * @param  string  $orderId  The Svea order identifier of the recurring order.
+     */
+    public function getRecurringOrder(string $token, string $orderId): CheckoutResponse
+    {
+        $response = $this->connector->get('api/tokens/'.rawurlencode($token).'/orders/'.rawurlencode($orderId));
+
+        return CheckoutResponse::make($response->json)->withLastResponse($response);
+    }
+
+    /**
      * Retrieve a recurring token and its current status.
      *
      * @param  string  $token  The recurring token GUID.

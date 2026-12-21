@@ -15,6 +15,7 @@ Until the docs site grows, the canonical reference for every field, optional fla
 | `Svea::checkout()->update($orderId, $order)` | `CheckoutResponse` | Same input shape as `create()`. |
 | `Svea::checkout()->cancel($orderId)` | `void` | |
 | `Svea::checkout()->createRecurringOrder($token, $order)` | `CheckoutResponse` | Charges a stored recurring token. Only `Currency`, `ClientOrderNumber`, `MerchantSettings`, `Cart`, `PartnerKey` are sent. |
+| `Svea::checkout()->getRecurringOrder($token, $orderId)` | `CheckoutResponse` | Fetch an order created with a token. Use this for renewals — not `get()`. |
 | `Svea::checkout()->getRecurringToken($token)` | `RecurringToken` | Token status, payment method and card expiry. |
 | `Svea::checkout()->cancelRecurringToken($token)` | `void` | Deactivates the token. |
 
@@ -144,11 +145,12 @@ $renewal = Svea::checkout()->createRecurringOrder($token, fn (CheckoutOrder $o) 
     ->merchantSettings(fn (MerchantSettings $s) => $s->pushUri($pushUri))
     ->addRow(fn (OrderRow $r) => $r->sku('PLAN')->name('Monthly plan')->quantity(100)->unitPrice(19900)->vatPercent(2500)));
 
+$renewal = Svea::checkout()->getRecurringOrder($token, $renewal->id()); // renewals are fetched via the token endpoint
 $status = Svea::checkout()->getRecurringToken($token); // RecurringToken: isActive(), paymentMethod(), expiryMonth(), expiryYear()
 Svea::checkout()->cancelRecurringToken($token);
 ```
 
-Recurring must be enabled on the merchant account, and Svea limits each token to three orders per day in production.
+Recurring must be enabled on the merchant account, and Svea limits each token to three orders per day in production. Failures expose Svea's error code via `$e->sveaErrorCode()` — see [Error Handling](../guide/error-handling.md#svea-error-codes).
 
 ## Builders reference
 
