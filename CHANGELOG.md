@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-21
+
 ### Added
 - Recurring orders support in the Checkout service:
   - `CheckoutService::createRecurringOrder($token, $order)` — `POST /api/tokens/{token}/orders`; sends only the fields the endpoint accepts (`Currency`, `ClientOrderNumber`, `MerchantSettings`, `Cart`, `PartnerKey`)
@@ -281,7 +283,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Conditionable` trait — `when()` / `unless()` for inline conditional builder chains
 - `RetryMiddleware` — configurable exponential-backoff retry on 429 and 5xx responses
 
-[Unreleased]: https://github.com/nordkit/svea/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/nordkit/svea/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/nordkit/svea/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/nordkit/svea/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/nordkit/svea/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/nordkit/svea/compare/v1.0.1...v1.1.0
