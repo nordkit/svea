@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `SveaApiException` message falls back to the `X-SVEACHECKOUT-ERRORMESSAGE` header when the response body has no `Message`; responses without the header are unaffected
 
 ### Fixed
+- HTTP 400 responses now throw `SveaInvalidRequestException` (with `->errors` parsed from the body) instead of a plain `SveaApiException`; it extends `SveaApiException`, so existing `catch (SveaApiException $e)` blocks are unaffected
 - README and error-handling guide referenced non-existent `->sveaCode` / `->sveaMessage` properties; they now document `sveaErrorCode()`, `sveaErrorMessage()` and `->sveaError`
 - Renamed misleading test "cancel sends DELETE request to the correct endpoint" — `cancel()` sends POST
 
