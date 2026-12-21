@@ -10,6 +10,7 @@ use GuzzleHttp\HandlerStack;
 use Svea\Exceptions\SveaApiException;
 use Svea\Exceptions\SveaAuthenticationException;
 use Svea\Exceptions\SveaConnectionException;
+use Svea\Exceptions\SveaInvalidRequestException;
 use Svea\Exceptions\SveaNotFoundException;
 use Svea\Exceptions\SveaRateLimitException;
 
@@ -70,6 +71,7 @@ final class SveaConnector
      * @param  string  $path  Relative path, e.g. `api/orders/12345678`.
      *
      * @throws SveaConnectionException On network failure or timeout.
+     * @throws SveaInvalidRequestException On HTTP 400.
      * @throws SveaAuthenticationException On HTTP 401.
      * @throws SveaNotFoundException On HTTP 404.
      * @throws SveaRateLimitException On HTTP 429.
@@ -88,6 +90,7 @@ final class SveaConnector
      * @param  string|null  $idempotencyKey  Optional idempotency key sent as `Idempotency-Key` header.
      *
      * @throws SveaConnectionException On network failure or timeout.
+     * @throws SveaInvalidRequestException On HTTP 400.
      * @throws SveaAuthenticationException On HTTP 401.
      * @throws SveaNotFoundException On HTTP 404.
      * @throws SveaRateLimitException On HTTP 429.
@@ -105,6 +108,7 @@ final class SveaConnector
      * @param  array<string, mixed>  $data  Request body data (JSON-encoded automatically).
      *
      * @throws SveaConnectionException On network failure or timeout.
+     * @throws SveaInvalidRequestException On HTTP 400.
      * @throws SveaAuthenticationException On HTTP 401.
      * @throws SveaNotFoundException On HTTP 404.
      * @throws SveaRateLimitException On HTTP 429.
@@ -122,6 +126,7 @@ final class SveaConnector
      * @param  array<string, mixed>  $data  Request body data (JSON-encoded automatically).
      *
      * @throws SveaConnectionException On network failure or timeout.
+     * @throws SveaInvalidRequestException On HTTP 400.
      * @throws SveaAuthenticationException On HTTP 401.
      * @throws SveaNotFoundException On HTTP 404.
      * @throws SveaRateLimitException On HTTP 429.
@@ -138,6 +143,7 @@ final class SveaConnector
      * @param  string  $path  Relative path.
      *
      * @throws SveaConnectionException On network failure or timeout.
+     * @throws SveaInvalidRequestException On HTTP 400.
      * @throws SveaAuthenticationException On HTTP 401.
      * @throws SveaNotFoundException On HTTP 404.
      * @throws SveaRateLimitException On HTTP 429.
@@ -211,6 +217,7 @@ final class SveaConnector
     /**
      * Throw a typed exception for any non-successful HTTP response.
      *
+     * @throws SveaInvalidRequestException On HTTP 400.
      * @throws SveaAuthenticationException On HTTP 401.
      * @throws SveaNotFoundException On HTTP 404.
      * @throws SveaRateLimitException On HTTP 429.
@@ -223,6 +230,7 @@ final class SveaConnector
         }
 
         throw match (true) {
+            $response->statusCode === 400 => new SveaInvalidRequestException($response),
             $response->statusCode === 401 => new SveaAuthenticationException($response),
             $response->statusCode === 404 => new SveaNotFoundException($response),
             $response->statusCode === 429 => new SveaRateLimitException($response),

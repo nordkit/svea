@@ -7,6 +7,7 @@ use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\Response;
 use Svea\Exceptions\SveaApiException;
 use Svea\Exceptions\SveaAuthenticationException;
+use Svea\Exceptions\SveaInvalidRequestException;
 use Svea\Exceptions\SveaNotFoundException;
 use Svea\Exceptions\SveaRateLimitException;
 use Svea\Transport\SveaConnector;
@@ -36,6 +37,10 @@ function connectorWithResponse(Response $response): SveaConnector
 // ---------------------------------------------------------------------------
 
 dataset('http_error_responses', [
+    '400 maps to SveaInvalidRequestException' => [
+        400,
+        SveaInvalidRequestException::class,
+    ],
     '401 maps to SveaAuthenticationException' => [
         401,
         SveaAuthenticationException::class,
@@ -173,4 +178,33 @@ test('SveaApiException returns null for a non-numeric error code header', functi
     $e = captureSveaException(new Response(400, ['X-SVEACHECKOUT-ERRORCODE' => 'abc'], ''));
 
     expect($e->sveaErrorCode())->toBeNull();
+});
+
+// ---------------------------------------------------------------------------
+// SveaInvalidRequestException (400)
+// ---------------------------------------------------------------------------
+
+test('SveaInvalidRequestException populates errors from the response body', function (): void {
+    $errors = [['Field' => 'Cart', 'Message' => 'Missing cart.']];
+    $e = captureSveaException(new Response(400, [
+        'X-SVEACHECKOUT-ERRORCODE' => '102',
+        'X-SVEACHECKOUT-ERRORMESSAGE' => 'Missing cart.',
+    ], json_encode(['Message' => 'Validation failed', 'Errors' => $errors])));
+
+    expect($e)->toBeInstanceOf(SveaInvalidRequestException::class)
+        ->and($e->errors)->toBe($errors)
+        ->and($e->statusCode)->toBe(400)
+        ->and($e->sveaError)->toBe(['Message' => 'Validation failed', 'Errors' => $errors])
+        ->and($e->getMessage())->toBe('Validation failed')
+        ->and($e->sveaErrorCode())->toBe(102)
+        ->and($e->sveaErrorMessage())->toBe('Missing cart.');
+});
+
+test('SveaInvalidRequestException has empty errors when the body has none', function (): void {
+    $e = captureSveaException(new Response(400, [], ''));
+
+    expect($e)->toBeInstanceOf(SveaInvalidRequestException::class)
+        ->and($e->errors)->toBe([])
+        ->and($e->sveaErrorCode())->toBeNull()
+        ->and($e->getMessage())->toBe('Svea API error [400]');
 });
