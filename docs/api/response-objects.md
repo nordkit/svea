@@ -24,7 +24,8 @@ Attempting `$order['key'] = $value` or `unset($order['key'])` throws `\BadMethod
 
 | Class | Returned by |
 | --- | --- |
-| `CheckoutResponse` | `Svea::checkout()->create() / get() / update()` |
+| `CheckoutResponse` | `Svea::checkout()->create() / get() / update() / createRecurringOrder()` |
+| `RecurringToken` | `Svea::checkout()->getRecurringToken()` |
 | `AdminOrderResponse` | `Svea::admin()->order(...)->get()` |
 | `DeliverResponse` | `Svea::admin()->order(...)->deliver(...)` |
 | `TaskResponse` | `Svea::admin()->task(...)` |

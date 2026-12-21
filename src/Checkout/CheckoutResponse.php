@@ -17,6 +17,7 @@ use Svea\SveaResource;
  * - `snippet()` — the HTML/JS snippet to embed in the checkout page
  * - `status()` — current order status string
  * - `successful()` — true when the status is `Created` or `Final`
+ * - `isRecurring()` / `recurringToken()` — recurring order flag and token
  *
  * Raw HTTP response is always accessible via `getLastResponse()`.
  */
@@ -62,5 +63,26 @@ class CheckoutResponse extends SveaResource
     public function successful(): bool
     {
         return in_array($this->status(), ['Created', 'Final'], true);
+    }
+
+    /**
+     * Return true when the order was created as a recurring order.
+     */
+    public function isRecurring(): bool
+    {
+        return (bool) ($this->data['Recurring'] ?? false);
+    }
+
+    /**
+     * Return the recurring token, or null if none has been issued.
+     *
+     * Svea only issues the token once a recurring order is finalised. Store it
+     * and pass it to `checkout()->createRecurringOrder()` to charge the customer again.
+     */
+    public function recurringToken(): ?string
+    {
+        $token = $this->data['RecurringToken'] ?? null;
+
+        return $token === null || $token === '' ? null : (string) $token;
     }
 }

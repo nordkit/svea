@@ -7,6 +7,7 @@ namespace Svea\Contracts;
 use Svea\Checkout\CheckoutOrder;
 use Svea\Checkout\CheckoutResponse;
 use Svea\Checkout\CheckoutService;
+use Svea\Checkout\RecurringToken;
 use Svea\Testing\FakeCheckoutService;
 
 /**
@@ -54,4 +55,36 @@ interface CheckoutServiceInterface
      * @param  string  $orderId  The Svea order identifier.
      */
     public function cancel(string $orderId): void;
+
+    /**
+     * Charge a customer again using a recurring token.
+     *
+     * @param  string  $token  The RecurringToken from a finalised recurring order.
+     * @param  callable(CheckoutOrder): void|CheckoutOrder  $checkout
+     * @return CheckoutResponse The newly created recurring order.
+     */
+    public function createRecurringOrder(string $token, callable|CheckoutOrder $checkout): CheckoutResponse;
+
+    /**
+     * Retrieve an order that was created with a recurring token.
+     *
+     * @param  string  $token  The recurring token the order was created with.
+     * @param  string  $orderId  The Svea order identifier of the recurring order.
+     * @return CheckoutResponse The current state of the recurring order.
+     */
+    public function getRecurringOrder(string $token, string $orderId): CheckoutResponse;
+
+    /**
+     * Retrieve a recurring token and its current status.
+     *
+     * @param  string  $token  The recurring token GUID.
+     */
+    public function getRecurringToken(string $token): RecurringToken;
+
+    /**
+     * Cancel a recurring token so it can no longer be charged.
+     *
+     * @param  string  $token  The recurring token GUID.
+     */
+    public function cancelRecurringToken(string $token): void;
 }

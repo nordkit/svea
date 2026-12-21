@@ -122,6 +122,34 @@ class SveaFakeAssertions
     }
 
     /**
+     * Assert that a recurring order was created, optionally for a specific token.
+     *
+     * @param  string|null  $token  When given, assert the order was created with this token.
+     */
+    public function assertRecurringOrderCreated(?string $token = null): void
+    {
+        Assert::assertTrue(
+            $this->hasCalled('checkout.createRecurringOrder', fn (array $args) => $token === null || ($args[0] ?? null) === $token),
+            $token === null
+                ? 'Failed asserting that a Svea recurring order was created.'
+                : "Failed asserting that a Svea recurring order was created with token [{$token}]."
+        );
+    }
+
+    /**
+     * Assert that the given recurring token was cancelled.
+     *
+     * @param  string  $token  The recurring token.
+     */
+    public function assertRecurringTokenCancelled(string $token): void
+    {
+        Assert::assertTrue(
+            $this->hasCalled('checkout.cancelRecurringToken', fn (array $args) => ($args[0] ?? null) === $token),
+            "Failed asserting that recurring token [{$token}] was cancelled."
+        );
+    }
+
+    /**
      * Assert that the given order was delivered (captured).
      *
      * @param  string  $orderId  The Svea order ID.

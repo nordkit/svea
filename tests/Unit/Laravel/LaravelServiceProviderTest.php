@@ -96,6 +96,17 @@ test('Svea::assertCheckoutCreated proxies to fake assertions', function (): void
     Svea::assertCheckoutCreated();
 });
 
+test('Svea recurring assertions proxy to fake assertions', function (): void {
+    bootSveaProvider();
+    Svea::fake();
+
+    Svea::checkout()->createRecurringOrder('tok-123', fn ($o) => $o->currency('SEK'));
+    Svea::checkout()->cancelRecurringToken('tok-123');
+
+    Svea::assertRecurringOrderCreated('tok-123');
+    Svea::assertRecurringTokenCancelled('tok-123');
+});
+
 test('Svea::assertDelivered proxies to fake assertions', function (): void {
     bootSveaProvider();
     Svea::fake(['admin.get' => AdminOrderResponse::make(['OrderStatus' => 'Open', 'Actions' => ['CanDeliverOrder']])]);

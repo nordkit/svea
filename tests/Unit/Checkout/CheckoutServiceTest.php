@@ -10,6 +10,7 @@ use Svea\Checkout\CheckoutOrder;
 use Svea\Checkout\CheckoutResponse;
 use Svea\Checkout\CheckoutService;
 use Svea\Checkout\OrderRow;
+use Svea\Checkout\RecurringToken;
 use Svea\Transport\SveaConnector;
 
 // ---------------------------------------------------------------------------
@@ -120,7 +121,7 @@ test('update sends PUT payload and returns CheckoutResponse', function (): void 
 // cancel()
 // ---------------------------------------------------------------------------
 
-test('cancel sends DELETE request to the correct endpoint', function (): void {
+test('cancel sends POST request to the cancel endpoint', function (): void {
     $history = [];
     $connector = checkoutConnector(
         responses: [new Response(200, [], '{}')],
@@ -131,4 +132,94 @@ test('cancel sends DELETE request to the correct endpoint', function (): void {
 
     expect($history[0]['request']->getMethod())->toBe('POST')
         ->and((string) $history[0]['request']->getUri()->getPath())->toBe('/api/orders/12345678/cancel');
+});
+
+// ---------------------------------------------------------------------------
+// Recurring orders
+// ---------------------------------------------------------------------------
+
+test('createRecurringOrder posts only supported fields to the token endpoint', function (): void {
+    $history = [];
+    $connector = checkoutConnector(
+        responses: [new Response(201, [], json_encode(['OrderId' => 569569, 'Status' => 'Final', 'Recurring' => true, 'RecurringToken' => 'tok-123']))],
+        history: $history,
+    );
+
+    $response = (new CheckoutService($connector))->createRecurringOrder('tok-123', function (CheckoutOrder $order): void {
+        $order->currency('SEK')
+            ->locale('sv-SE')
+            ->countryCode('SE')
+            ->clientOrderNumber('SUB-2026-12')
+            ->pushUri('https://example.com/push')
+            ->recurring()
+            ->partnerKey('partner-guid')
+            ->addRow(fn (OrderRow $row) => $row->name('Monthly plan')->quantity(100)->unitPrice(19900)->sku('PLAN')->vatPercent(2500));
+    });
+
+    $payload = json_decode((string) $history[0]['request']->getBody(), true);
+
+    expect($response)->toBeInstanceOf(CheckoutResponse::class)
+        ->and($response->id())->toBe('569569')
+        ->and($response->successful())->toBeTrue()
+        ->and($history[0]['request']->getMethod())->toBe('POST')
+        ->and((string) $history[0]['request']->getUri()->getPath())->toBe('/api/tokens/tok-123/orders')
+        ->and(array_keys($payload))->toEqualCanonicalizing(['Currency', 'ClientOrderNumber', 'MerchantSettings', 'Cart', 'PartnerKey'])
+        ->and($payload['Cart']['Items'])->toHaveCount(1);
+});
+
+test('getRecurringToken fetches the token and returns RecurringToken', function (): void {
+    $history = [];
+    $connector = checkoutConnector(
+        responses: [new Response(200, [], json_encode([
+            'Token' => 'tok-123',
+            'Status' => 'Active',
+            'Currency' => 'SEK',
+            'PaymentMethod' => 'Card',
+            'PaymentMethodDetails' => ['ExpiryMonth' => 7, 'ExpiryYear' => 28],
+        ]))],
+        history: $history,
+    );
+
+    $token = (new CheckoutService($connector))->getRecurringToken('tok-123');
+
+    expect($token)->toBeInstanceOf(RecurringToken::class)
+        ->and($token->token())->toBe('tok-123')
+        ->and($token->isActive())->toBeTrue()
+        ->and($token->currency())->toBe('SEK')
+        ->and($token->paymentMethod())->toBe('Card')
+        ->and($token->expiryMonth())->toBe(7)
+        ->and($token->expiryYear())->toBe(28)
+        ->and($history[0]['request']->getMethod())->toBe('GET')
+        ->and((string) $history[0]['request']->getUri()->getPath())->toBe('/api/tokens/tok-123');
+});
+
+test('cancelRecurringToken sends PATCH with Cancelled status', function (): void {
+    $history = [];
+    $connector = checkoutConnector(
+        responses: [new Response(200, [], '')],
+        history: $history,
+    );
+
+    (new CheckoutService($connector))->cancelRecurringToken('tok-123');
+
+    expect($history[0]['request']->getMethod())->toBe('PATCH')
+        ->and((string) $history[0]['request']->getUri()->getPath())->toBe('/api/tokens/tok-123')
+        ->and(json_decode((string) $history[0]['request']->getBody(), true))->toBe(['Status' => 'Cancelled']);
+});
+
+test('getRecurringOrder fetches the order from the token endpoint', function (): void {
+    $history = [];
+    $connector = checkoutConnector(
+        responses: [new Response(200, [], json_encode(['OrderId' => 569569, 'Status' => 'Final', 'Recurring' => true, 'RecurringToken' => 'tok-123']))],
+        history: $history,
+    );
+
+    $response = (new CheckoutService($connector))->getRecurringOrder('tok-123', '569569');
+
+    expect($response)->toBeInstanceOf(CheckoutResponse::class)
+        ->and($response->id())->toBe('569569')
+        ->and($response->status())->toBe('Final')
+        ->and($response->recurringToken())->toBe('tok-123')
+        ->and($history[0]['request']->getMethod())->toBe('GET')
+        ->and((string) $history[0]['request']->getUri()->getPath())->toBe('/api/tokens/tok-123/orders/569569');
 });

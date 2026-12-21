@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Recurring orders support in the Checkout service:
+  - `CheckoutService::createRecurringOrder($token, $order)` — `POST /api/tokens/{token}/orders`; sends only the fields the endpoint accepts (`Currency`, `ClientOrderNumber`, `MerchantSettings`, `Cart`, `PartnerKey`)
+  - `CheckoutService::getRecurringToken($token)` — `GET /api/tokens/{token}`, returns the new `Svea\Checkout\RecurringToken` resource (`token()`, `status()`, `isActive()`, `isCancelled()`, `currency()`, `paymentMethod()`, `expiryMonth()`, `expiryYear()`)
+  - `CheckoutService::cancelRecurringToken($token)` — `PATCH /api/tokens/{token}` with `Status: Cancelled`
+  - `CheckoutService::getRecurringOrder($token, $orderId)` — `GET /api/tokens/{token}/orders/{orderId}`; renewals must be fetched here rather than via `get()`
+  - `CheckoutResponse::recurringToken()` and `CheckoutResponse::isRecurring()`
+- `FakeCheckoutService` support for the recurring methods (fake keys `checkout.createRecurringOrder`, `checkout.getRecurringOrder`, `checkout.getRecurringToken`) and new assertions `assertRecurringOrderCreated(?token)` / `assertRecurringTokenCancelled($token)`, proxied on the `Svea` facade
+- `SveaApiException::sveaErrorCode()` and `sveaErrorMessage()` — read Svea's `X-SVEACHECKOUT-ERRORCODE` / `X-SVEACHECKOUT-ERRORMESSAGE` response headers (case-insensitive); available on all subclasses
+- README and docs — "Recurring orders" and "Svea error codes" sections
+
+### Changed
+- `CheckoutServiceInterface` now declares `createRecurringOrder()`, `getRecurringOrder()`, `getRecurringToken()` and `cancelRecurringToken()` — custom implementations of the interface must add these methods
+- `SveaApiException` message falls back to the `X-SVEACHECKOUT-ERRORMESSAGE` header when the response body has no `Message`; responses without the header are unaffected
+
+### Fixed
+- README and error-handling guide referenced non-existent `->sveaCode` / `->sveaMessage` properties; they now document `sveaErrorCode()`, `sveaErrorMessage()` and `->sveaError`
+- Renamed misleading test "cancel sends DELETE request to the correct endpoint" — `cancel()` sends POST
+
 ## [1.2.1] - 2026-06-05
 
 ### Changed

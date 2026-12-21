@@ -106,6 +106,26 @@ class Svea extends Facade
     }
 
     /**
+     * Assert that a recurring order was created, optionally for a specific token.
+     *
+     * @param  string|null  $token  When given, assert the order was created with this token.
+     */
+    public static function assertRecurringOrderCreated(?string $token = null): void
+    {
+        static::resolveAssertions()->assertRecurringOrderCreated($token);
+    }
+
+    /**
+     * Assert that the given recurring token was cancelled.
+     *
+     * @param  string  $token  The recurring token.
+     */
+    public static function assertRecurringTokenCancelled(string $token): void
+    {
+        static::resolveAssertions()->assertRecurringTokenCancelled($token);
+    }
+
+    /**
      * Assert that the given order was delivered (captured).
      *
      * @param  string  $orderId  The Svea order ID.
