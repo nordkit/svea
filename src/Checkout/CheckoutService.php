@@ -10,7 +10,8 @@ use Svea\Transport\SveaConnector;
 /**
  * Svea Checkout API service.
  *
- * Implements the full checkout order lifecycle: create, get, update, and cancel.
+ * Implements the full checkout order lifecycle: create, get, update, and cancel,
+ * plus recurring orders via tokens.
  * All methods communicate with the Svea Checkout API via {@see SveaConnector}
  * and return typed {@see CheckoutResponse} objects.
  *
@@ -77,6 +78,63 @@ class CheckoutService implements CheckoutServiceInterface
     public function cancel(string $orderId): void
     {
         $this->connector->post("api/orders/{$orderId}/cancel");
+    }
+
+    /**
+     * Charge a customer again using a recurring token.
+     *
+     * Only `Currency`, `ClientOrderNumber`, `MerchantSettings`, `Cart` and
+     * `PartnerKey` are sent — other order fields are not supported by the
+     * recurring endpoint and are stripped. Svea caps each token at three
+     * orders per day in production.
+     *
+     * @param  string  $token  The RecurringToken from a finalised recurring order.
+     * @param  callable(CheckoutOrder): void|CheckoutOrder  $checkout
+     */
+    public function createRecurringOrder(string $token, callable|CheckoutOrder $checkout): CheckoutResponse
+    {
+        $order = $checkout instanceof CheckoutOrder ? $checkout : $this->buildOrder($checkout);
+        $response = $this->connector->post(
+            'api/tokens/'.rawurlencode($token).'/orders',
+            self::recurringOrderPayload($order),
+        );
+
+        return CheckoutResponse::make($response->json)->withLastResponse($response);
+    }
+
+    /**
+     * Retrieve a recurring token and its current status.
+     *
+     * @param  string  $token  The recurring token GUID.
+     */
+    public function getRecurringToken(string $token): RecurringToken
+    {
+        $response = $this->connector->get('api/tokens/'.rawurlencode($token));
+
+        return RecurringToken::make($response->json)->withLastResponse($response);
+    }
+
+    /**
+     * Cancel a recurring token so it can no longer be charged.
+     *
+     * @param  string  $token  The recurring token GUID.
+     */
+    public function cancelRecurringToken(string $token): void
+    {
+        $this->connector->patch('api/tokens/'.rawurlencode($token), ['Status' => RecurringToken::STATUS_CANCELLED]);
+    }
+
+    /**
+     * Reduce a full order payload to the fields accepted by the recurring order endpoint.
+     *
+     * @return array<string, mixed>
+     */
+    public static function recurringOrderPayload(CheckoutOrder $order): array
+    {
+        return array_intersect_key(
+            $order->toArray(),
+            array_flip(['Currency', 'ClientOrderNumber', 'MerchantSettings', 'Cart', 'PartnerKey']),
+        );
     }
 
     /**

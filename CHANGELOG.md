@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Recurring orders support in the Checkout service:
+  - `CheckoutService::createRecurringOrder($token, $order)` — `POST /api/tokens/{token}/orders`; sends only the fields the endpoint accepts (`Currency`, `ClientOrderNumber`, `MerchantSettings`, `Cart`, `PartnerKey`)
+  - `CheckoutService::getRecurringToken($token)` — `GET /api/tokens/{token}`, returns the new `Svea\Checkout\RecurringToken` resource (`token()`, `status()`, `isActive()`, `isCancelled()`, `currency()`, `paymentMethod()`, `expiryMonth()`, `expiryYear()`)
+  - `CheckoutService::cancelRecurringToken($token)` — `PATCH /api/tokens/{token}` with `Status: Cancelled`
+  - `CheckoutResponse::recurringToken()` and `CheckoutResponse::isRecurring()`
+- `FakeCheckoutService` support for the recurring methods (fake keys `checkout.createRecurringOrder`, `checkout.getRecurringToken`) and new assertions `assertRecurringOrderCreated(?token)` / `assertRecurringTokenCancelled($token)`, proxied on the `Svea` facade
+- README and docs — "Recurring orders" section
+
+### Changed
+- `CheckoutServiceInterface` now declares `createRecurringOrder()`, `getRecurringToken()` and `cancelRecurringToken()` — custom implementations of the interface must add these methods
+
 ## [1.2.1] - 2026-06-05
 
 ### Changed

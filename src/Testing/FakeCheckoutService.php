@@ -6,12 +6,14 @@ namespace Svea\Testing;
 
 use Svea\Checkout\CheckoutOrder;
 use Svea\Checkout\CheckoutResponse;
+use Svea\Checkout\CheckoutService;
+use Svea\Checkout\RecurringToken;
 use Svea\Contracts\CheckoutServiceInterface;
 
 /**
  * In-memory fake for CheckoutService, used in tests via FakeSveaClient::fake().
  *
- * Mirrors the full CheckoutService API — create, get, update, and cancel.
+ * Mirrors the full CheckoutService API — create, get, update, cancel, and recurring tokens.
  * All calls are recorded for assertion via {@see SveaFakeAssertions}.
  *
  * Pre-seed responses using the fake key map:
@@ -87,6 +89,51 @@ class FakeCheckoutService implements CheckoutServiceInterface
     public function cancel(string $orderId): void
     {
         $this->assertions->recordCall('checkout.cancel', [$orderId]);
+    }
+
+    /**
+     * Record a checkout.createRecurringOrder call and return a seeded or default response.
+     *
+     * @param  string  $token  The recurring token.
+     * @param  callable(CheckoutOrder): void|CheckoutOrder  $checkout
+     */
+    public function createRecurringOrder(string $token, callable|CheckoutOrder $checkout): CheckoutResponse
+    {
+        $order = $checkout instanceof CheckoutOrder ? $checkout : $this->buildOrder($checkout);
+        $this->assertions->recordCall('checkout.createRecurringOrder', [$token, CheckoutService::recurringOrderPayload($order)]);
+        if ($this->assertions->hasFakeFor('checkout.createRecurringOrder')) {
+            return $this->assertions->fakeFor('checkout.createRecurringOrder');
+        }
+        if ($this->assertions->isPreventingStrayRequests()) {
+            throw new \RuntimeException('Svea fake has no response seeded for [checkout.createRecurringOrder] and stray requests are prevented.');
+        }
+
+        return CheckoutResponse::make(['OrderId' => 'fake-recurring-order-id', 'Status' => 'Final', 'Recurring' => true, 'RecurringToken' => $token]);
+    }
+
+    /**
+     * Record a checkout.getRecurringToken call and return a seeded or default token.
+     *
+     * @param  string  $token  The recurring token.
+     */
+    public function getRecurringToken(string $token): RecurringToken
+    {
+        $this->assertions->recordCall('checkout.getRecurringToken', [$token]);
+        if ($this->assertions->hasFakeFor('checkout.getRecurringToken')) {
+            return $this->assertions->fakeFor('checkout.getRecurringToken');
+        }
+
+        return RecurringToken::make(['Token' => $token, 'Status' => RecurringToken::STATUS_ACTIVE]);
+    }
+
+    /**
+     * Record a checkout.cancelRecurringToken call.
+     *
+     * @param  string  $token  The recurring token.
+     */
+    public function cancelRecurringToken(string $token): void
+    {
+        $this->assertions->recordCall('checkout.cancelRecurringToken', [$token]);
     }
 
     /**

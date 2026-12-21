@@ -30,6 +30,8 @@ Svea::assertNothingSent();
 
 ```
 Svea::assertCheckoutCreated()
+Svea::assertRecurringOrderCreated(?token)
+Svea::assertRecurringTokenCancelled($token)
 Svea::assertDelivered($orderId, ?rows)
 Svea::assertCredited($orderId)
 Svea::assertCancelledOrder($orderId)

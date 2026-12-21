@@ -513,6 +513,59 @@ $order->status();  // 'Created' | 'Cancelled' | 'Final'
 Svea::checkout()->cancel('12345678'); // void
 ```
 
+#### Recurring orders
+
+Requires recurring orders to be enabled on your Svea merchant account (not available together with nShift shipping).
+
+**1. Create the first order with `recurring()`** — the customer pays as usual in the checkout:
+
+```php
+$order = Svea::checkout()->create(fn (CheckoutOrder $o) => $o
+    ->currency('SEK')->countryCode('SE')->locale('sv-SE')
+    ->clientOrderNumber('SUB-42-1')
+    ->merchantSettings($settings)
+    ->addRow(fn (OrderRow $r) => $r->sku('PLAN')->name('Monthly plan')->quantity(100)->unitPrice(19900)->vatPercent(2500))
+    ->recurring());
+```
+
+**2. Store the token once the order is finalised** (e.g. in your push/webhook handler):
+
+```php
+$order = Svea::checkout()->get($orderId);
+
+if ($order->status() === 'Final' && $order->recurringToken() !== null) {
+    $subscription->update(['svea_token' => $order->recurringToken()]);
+}
+```
+
+**3. Charge the customer again** — no customer interaction needed:
+
+```php
+$renewal = Svea::checkout()->createRecurringOrder($subscription->svea_token, fn (CheckoutOrder $o) => $o
+    ->currency('SEK')
+    ->clientOrderNumber('SUB-42-2')                 // must be unique per order
+    ->merchantSettings(fn (MerchantSettings $s) => $s->pushUri(route('webhooks.svea')))
+    ->addRow(fn (OrderRow $r) => $r->sku('PLAN')->name('Monthly plan')->quantity(100)->unitPrice(19900)->vatPercent(2500)));
+
+$renewal->id();     // new Svea order ID — deliver it via Svea::admin()->order($id)->deliver()
+$renewal->status(); // 'Final'
+```
+
+Only `Currency`, `ClientOrderNumber`, `MerchantSettings`, `Cart` and `PartnerKey` are sent to the recurring endpoint; other fields are stripped. Svea limits each token to three orders per day in production.
+
+**Inspect or cancel a token:**
+
+```php
+$token = Svea::checkout()->getRecurringToken($subscription->svea_token);
+
+$token->isActive();      // bool
+$token->paymentMethod(); // 'Card' | 'Invoice'
+$token->expiryMonth();   // ?int — card tokens only
+$token->expiryYear();    // ?int
+
+Svea::checkout()->cancelRecurringToken($subscription->svea_token); // void
+```
+
 ---
 
 ### Admin
@@ -819,6 +872,8 @@ Svea::assertDelivered('99999999', rows: [101, 102]);
 Svea::assertCredited('99999999');
 Svea::assertCancelledOrder('99999999');
 Svea::assertCheckoutCreated();
+Svea::assertRecurringOrderCreated('token-guid');   // token is optional
+Svea::assertRecurringTokenCancelled('token-guid');
 Svea::assertTaskPolled('https://paymentadminapi.svea.com/api/v1/tasks/123');
 Svea::assertSubscriptionRegistered('https://myapp.com/webhooks/svea');
 Svea::assertSubscriptionAdded('https://myapp.com/webhooks/svea');

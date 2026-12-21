@@ -14,6 +14,9 @@ Until the docs site grows, the canonical reference for every field, optional fla
 | `Svea::checkout()->get($orderId)` | `CheckoutResponse` | Fetch the current state. |
 | `Svea::checkout()->update($orderId, $order)` | `CheckoutResponse` | Same input shape as `create()`. |
 | `Svea::checkout()->cancel($orderId)` | `void` | |
+| `Svea::checkout()->createRecurringOrder($token, $order)` | `CheckoutResponse` | Charges a stored recurring token. Only `Currency`, `ClientOrderNumber`, `MerchantSettings`, `Cart`, `PartnerKey` are sent. |
+| `Svea::checkout()->getRecurringToken($token)` | `RecurringToken` | Token status, payment method and card expiry. |
+| `Svea::checkout()->cancelRecurringToken($token)` | `void` | Deactivates the token. |
 
 ## Supported markets
 
@@ -125,8 +128,27 @@ $order->id();                          // '12345678'
 $order->status();                      // 'Created' | 'Final' | 'Cancelled'
 $order->snippet();                     // '<script>...</script>'
 $order->successful();
+$order->isRecurring();                 // bool — order was created with recurring()
+$order->recurringToken();              // ?string — set once a recurring order is Final
 $order->getLastResponse()->statusCode;
 ```
+
+## Recurring orders
+
+Create the first order with `->recurring()`. Once it is `Final`, store `$order->recurringToken()` and charge again later:
+
+```php
+$renewal = Svea::checkout()->createRecurringOrder($token, fn (CheckoutOrder $o) => $o
+    ->currency('SEK')
+    ->clientOrderNumber('SUB-42-2')
+    ->merchantSettings(fn (MerchantSettings $s) => $s->pushUri($pushUri))
+    ->addRow(fn (OrderRow $r) => $r->sku('PLAN')->name('Monthly plan')->quantity(100)->unitPrice(19900)->vatPercent(2500)));
+
+$status = Svea::checkout()->getRecurringToken($token); // RecurringToken: isActive(), paymentMethod(), expiryMonth(), expiryYear()
+Svea::checkout()->cancelRecurringToken($token);
+```
+
+Recurring must be enabled on the merchant account, and Svea limits each token to three orders per day in production.
 
 ## Builders reference
 
